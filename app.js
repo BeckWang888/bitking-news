@@ -468,7 +468,7 @@
         <div class="reader-body">${renderBody(a.body)}</div>
         <div class="orig-note">✍ 本文為公正新聞原創內容，轉載請註明出處。</div>`
       : a.report ? `<div class="reader-body our-body">${renderBody(a.report)}</div>
-        <p class="ai-note">本文由公正新聞依據${esc(a.source)}等公開報導，以 AI 協助整理撰寫。</p>`
+        <p class="ai-note">本文由公正新聞依據${esc(a.source)}等公開報導，以 AI 協助整理撰寫。<br>⚠ AI 編輯的內容可能有錯，請自行斟酌參考，並以原始報導為準。</p>`
       : a.summary ? `<p class="reader-lead">${esc(a.summary)}</p>` : ""}
       ${a.link ? `<a class="read-full" href="${esc(a.link)}" target="_blank" rel="noopener">
           <span><small>原始報導請至</small>${esc(a.source)} 閱讀</span><b>↗</b></a>` : ""}

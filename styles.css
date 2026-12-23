@@ -583,7 +583,7 @@ img { display: block; max-width: 100%; }
 
 /* ---------- 比特王報導（AI 協助整理） ---------- */
 .our-body { margin-bottom: 8px; }
-.ai-note { margin: 8px 0 26px; font-size: 13px; color: var(--ink-3); }
+.ai-note { margin: 8px 0 26px; font-size: 15px; line-height: 1.7; color: var(--ink-2); }
 .card .rep-badge { position: absolute; right: 10px; top: 10px; background: #1f2b31; color: #fff; font-size: 12px; font-weight: 900;
   padding: 3px 9px; border-radius: 6px; }
 

@@ -57,7 +57,7 @@ def page(a, version):
     if a.get("report"):
         report = f"""
       <div class="reader-body our-body">{paragraphs(a['report'])}</div>
-      <p class="ai-note">本文由公正新聞依據{e(a['source'])}等公開報導，以 AI 協助整理撰寫。</p>"""
+      <p class="ai-note">本文由公正新聞依據{e(a['source'])}等公開報導，以 AI 協助整理撰寫。<br>⚠ AI 編輯的內容可能有錯，請自行斟酌參考，並以原始報導為準。</p>"""
     return f"""<!doctype html>
 <html lang="zh-Hant">
 <head>
