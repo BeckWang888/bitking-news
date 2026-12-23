@@ -448,8 +448,26 @@ def gemini_write(key, model, it):
     return text if len(text) >= 80 else None
 
 
+OUR_REPORTS = os.path.join(ROOT, "our-reports.json")
+OUR_KEEP_HOURS = 12            # 自己寫的長稿，在分類裡至少留這麼久（一般新聞幾小時就被擠掉）
+
+
+def add_our_reports(final):
+    """放進自己寫好、審過的長稿：取代 AI 短稿；新聞已被擠出清單的，12 小時內補回來"""
+    try:
+        ours = json.load(open(OUR_REPORTS, encoding="utf-8"))["items"]
+    except Exception:
+        return {}
+    cut = (datetime.now(TW) - timedelta(hours=OUR_KEEP_HOURS)).strftime("%Y-%m-%d %H:%M")
+    have = {it["id"] for it in final}
+    ours = [o for o in ours if o.get("report") and o.get("source") not in LINK_ONLY]
+    final.extend({k: o.get(k, "") for k in ("id", "cat", "title", "summary", "source", "link", "time", "img")}
+                 for o in ours if o["id"] not in have and o["time"] >= cut)
+    return {o["id"]: o["report"] for o in ours}
+
+
 def write_reports(final):
-    old = previous_reports()
+    old = previous_reports() | add_our_reports(final)
     for it in final:
         if it["id"] in old and it["source"] not in LINK_ONLY:
             it["report"] = old[it["id"]]
