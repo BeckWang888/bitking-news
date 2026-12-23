@@ -21,6 +21,7 @@ CATS = {
     "health": ("健康", "#0891b2"), "sports": ("體育", "#ea580c"), "ent": ("娛樂", "#db2777"),
     "travel": ("旅遊", "#0d9488"),
 }
+LINK_ONLY = {"聯合報", "經濟日報"}   # 只放標題和連結的來源（同 server.py）
 e = lambda s: html.escape(str(s or ""), quote=True)
 
 
@@ -95,7 +96,7 @@ def page(a, version):
       <h1>{e(a['title'])}</h1>
       <div class="reader-meta"><span>來源 <b>{e(a['source'])}</b></span><span>{e(a['time'].replace('-', '/'))}</span></div>
       {f'<figure class="reader-cover" style="margin:28px 0 8px"><img src="{e(img)}" alt="" referrerpolicy="no-referrer"></figure><div class="reader-caption">圖片來源：{e(a["source"])}</div>' if a.get("img") else ""}
-      <div class="src-summary"><span>原始新聞摘要・{e(a['source'])}</span><p>{e(a.get('summary', ''))}</p></div>
+      {f'<div class="src-summary"><span>原始新聞摘要・{e(a["source"])}</span><p>{e(a["summary"])}</p></div>' if a.get("summary") else ""}
       {report}
       <a class="read-full" href="{e(a.get('link', ''))}" target="_blank" rel="noopener">
         <span><small>原始報導請至</small>{e(a['source'])} 閱讀</span><b>↗</b></a>
@@ -116,6 +117,8 @@ def main(out):
     for a in load_archive() + news:                 # 新的蓋掉舊的（例如後來才寫好的報導）
         if a.get("id", "").startswith("p_") or a.get("time", "") < cutoff:
             continue
+        if a.get("source") in LINK_ONLY:            # 之前累積的舊頁面也一起清掉
+            a = {**a, "summary": "", "img": "", "report": ""}
         old = keep.get(a["id"])
         if old and old.get("report") and not a.get("report"):
             a = {**a, "report": old["report"]}

@@ -52,6 +52,8 @@ TTV = "https://www.ttv.com.tw/rss/RSSHandler.ashx?d=news&t="
 STORM = "https://www.storm.mg/api/getRss/channel_id/"
 MAIN_SOURCE = "聯合報"
 MAIN_SHARE = 8            # 每類最多幾則留給主要來源
+# 聯合報系聲明內容不得用於 AI：只放標題和連結，不留摘要、圖片，也不交給 AI 寫報導
+LINK_ONLY = {"聯合報", "經濟日報"}
 PER_SOURCE = 6            # 其他每個來源每類最多幾則，讓各家平均出現
 
 # 聯合報「即時新聞」各分類的編號
@@ -365,8 +367,8 @@ AI_GAP_SECONDS = 4.5           # 每則之間間隔幾秒（每分鐘最多約 1
 #   重點分類：整個分類的新聞都寫（首頁上的先寫）
 #   主要分類：只寫首頁上最顯眼的那則（輪播大圖、分類頭條大卡）
 #   其他分類（冷門）：不寫 AI 報導，只顯示原始新聞摘要
-AI_KEY_CATS = {"politics"}
-AI_MAIN_CATS = {"society", "world", "finance", "tech"}
+AI_KEY_CATS = {"politics", "world"}
+AI_MAIN_CATS = {"society", "finance", "tech"}
 AI_DAILY_LIMIT = 450           # 每個型號每天最多用幾次（免費上限 500，留一點備用）
 RUNS_PER_DAY = 96              # 約每 15 分鐘更新一次 → 一天約 96 次，額度平均分到每一次
 PACIFIC = timezone(timedelta(hours=-8))   # Google 免費額度在美國西岸時間半夜 12 點（台灣下午 4 點）重新計算
@@ -449,7 +451,7 @@ def gemini_write(key, model, it):
 def write_reports(final):
     old = previous_reports()
     for it in final:
-        if it["id"] in old:
+        if it["id"] in old and it["source"] not in LINK_ONLY:
             it["report"] = old[it["id"]]
     key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not key:
@@ -461,8 +463,8 @@ def write_reports(final):
     for it in newest:
         if it["cat"] not in cats:
             cats.append(it["cat"])
-    slides = [next((x for x in newest if x["cat"] == c and x.get("img")), None) for c in cats]
-    slides = sorted([x for x in slides if x], key=lambda x: x["time"], reverse=True)[:8]
+    slides = [x for c, n in (("politics", 5), ("world", 3))      # 跟 app.js 首頁輪播一致
+              for x in [y for y in newest if y["cat"] == c and y.get("img")][:n]]
     used_ids = {x["id"] for x in slides}
     headline = set(used_ids)
     home_key = set()
@@ -472,10 +474,12 @@ def write_reports(final):
             big = next((x for x in lst if x.get("img")), lst[0])
             headline.add(big["id"])
             if c in AI_KEY_CATS:
-                home_key.update(x["id"] for x in lst[:5])
+                home_key.update(x["id"] for x in [y for y in lst if y.get("img")][:9])
     home_key.update(x["id"] for x in slides if x["cat"] in AI_KEY_CATS)
 
     def rank(it):                                   # 數字越小越先寫；None＝不寫
+        if it["source"] in LINK_ONLY:
+            return None
         if it["cat"] in AI_KEY_CATS:
             return 0 if it["id"] in home_key else 2
         if it["cat"] in AI_MAIN_CATS and it["id"] in headline:
@@ -587,6 +591,14 @@ def find_cover(link):
     return img
 
 
+def link_only(it):
+    """只放標題連結的來源：把摘要、圖片、報導拿掉"""
+    if it.get("source") in LINK_ONLY:
+        it["summary"] = it["img"] = ""
+        it.pop("report", None)
+    return it
+
+
 def build():
     started = time.time()
     print(f"[{datetime.now(TW):%H:%M:%S}] 開始抓新聞…")
@@ -598,7 +610,7 @@ def build():
     by_cat = {c: [] for c in FEEDS}
     for items in results:
         for it in items:
-            by_cat[it["cat"]].append(it)
+            by_cat[it["cat"]].append(link_only(it))
 
     seen, final = set(), []
     for cat, items in by_cat.items():
@@ -634,13 +646,13 @@ def build():
         cache = json.load(open(CACHE, encoding="utf-8"))
     except Exception:
         cache = {}
-    need = [it for it in final if not it["img"] and not cache.get(it["link"])]   # 上次沒找到的也再試一次
+    need = [it for it in final if it["source"] not in LINK_ONLY and not it["img"] and not cache.get(it["link"])]   # 上次沒找到的也再試一次
     if need:
         with ThreadPoolExecutor(8) as ex:
             for it, img in zip(need, ex.map(lambda x: find_cover(x["link"]), need)):
                 cache[it["link"]] = img
     for it in final:
-        if not it["img"]:
+        if not it["img"] and it["source"] not in LINK_ONLY:
             it["img"] = cache.get(it["link"], "")
     keep = {it["link"] for it in final}
     cache = {k: v for k, v in cache.items() if k in keep}
@@ -692,7 +704,7 @@ def update_pulse(all_items, final):
         try:
             old = json.loads(fetch(LIVE_POOL)) if src == "live" else json.load(open(POOL, encoding="utf-8"))
             for it in old.get("items", []):
-                pool[it["id"]] = it
+                pool[it["id"]] = link_only(it)
         except Exception:
             pass
     for it in all_items:                            # 再加上這次抓到的全部新聞

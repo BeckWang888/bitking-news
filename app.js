@@ -66,7 +66,7 @@
       <div class="thumb">${ph(a)}${imgTag(a, !cls)}${tag(c)}${a.original ? `<span class="orig-badge">✍ 比特王原創</span>` : a.report ? `<span class="rep-badge">比特王報導</span>` : ""}</div>
       <div class="card-body">
         <h3>${esc(a.title)}</h3>
-        <p>${esc(a.summary)}</p>
+        ${a.summary ? `<p>${esc(a.summary)}</p>` : ""}
         ${meta(a)}
       </div>
     </article>`;
@@ -74,8 +74,8 @@
 
   function mini(a) {
     const c = catOf(a.cat);
-    return `<article class="mini fade-in" style="--c:${c.color}" data-id="${a.id}" tabindex="0">
-      <div class="thumb">${ph(a)}${imgTag(a, true)}</div>
+    return `<article class="mini${hasImg(a) ? "" : " no-img"} fade-in" style="--c:${c.color}" data-id="${a.id}" tabindex="0">
+      ${hasImg(a) ? `<div class="thumb">${ph(a)}${imgTag(a, true)}</div>` : ""}
       <div><h3>${esc(a.title)}</h3>${meta(a)}</div>
     </article>`;
   }
@@ -118,9 +118,10 @@
   }
 
   /* ---------- 首頁 ---------- */
+  const MAIN_CATS = new Set(["politics", "world"]);
   function renderHome() {
-    // 輪播：每個分類挑一則最新、有圖的新聞
-    const slides = NEWS_CATS.map(c => inCat(c.id).find(hasImg)).filter(Boolean).sort(byTime).slice(0, 8);
+    // 輪播：本站主打政治與國際，政治 5 則在前、國際 3 則在後（server.py 的 write_reports 要一致）
+    const slides = [["politics", 5], ["world", 3]].flatMap(([id, n]) => inCat(id).filter(hasImg).slice(0, n));
     const used = new Set(slides.map(a => a.id));
     const latest = [...ARTS].sort(byTime).slice(0, 12);
 
@@ -128,7 +129,9 @@
       const list = inCat(c.id).filter(a => !used.has(a.id));
       if (!list.length) return "";
       const big = list.find(hasImg) || list[0];
-      const rest = list.filter(a => a !== big).slice(0, 4);
+      const others = list.filter(a => a !== big);
+      const rest = [...others.filter(hasImg), ...others.filter(a => !hasImg(a))];     // 有圖有內容的排前面
+      const more = MAIN_CATS.has(c.id) ? rest.slice(4, 8) : [];                       // 政治、國際多放 4 則
       return `<section class="section" style="--c:${c.color}">
         <div class="section-head">
           <h2><span class="dot"></span>${c.name}</h2>
@@ -136,8 +139,9 @@
         </div>
         <div class="cat-block">
           ${card(big, "big")}
-          <div class="mini-list">${rest.map(mini).join("")}</div>
+          <div class="mini-list">${rest.slice(0, 4).map(mini).join("")}</div>
         </div>
+        ${more.length ? `<div class="mini-more">${more.map(mini).join("")}</div>` : ""}
       </section>`;
     }).join("");
 
@@ -469,7 +473,7 @@
           <div class="reader-body">${renderBody(a.report)}</div>
           <p class="ai-note">本段由比特王新聞網以 AI 協助整理，事實內容以原始報導為準。</p>
         </section>`
-      : `<p class="reader-lead">${esc(a.summary)}</p>`}
+      : a.summary ? `<p class="reader-lead">${esc(a.summary)}</p>` : ""}
       ${a.link ? `<a class="read-full" href="${esc(a.link)}" target="_blank" rel="noopener">
           <span><small>原始報導請至</small>${esc(a.source)} 閱讀</span><b>↗</b></a>` : ""}
       <div class="reader-share">
