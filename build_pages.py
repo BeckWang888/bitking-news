@@ -1,5 +1,5 @@
 """
-比特王新聞網 — 產生每則新聞的獨立網頁（給 Google 收錄、給 LINE／FB 分享預覽）
+公正新聞 — 產生每則新聞的獨立網頁（給 Google 收錄、給 LINE／FB 分享預覽）
 用法：python build_pages.py 輸出資料夾
   會產生：news/編號.html、sitemap.xml、archive.json、404.html、robots.txt
 新聞頁保留 7 天（存在 archive.json，每次從正式網站接續累積）。
@@ -49,29 +49,26 @@ def page(a, version):
         "headline": a["title"][:110], "description": desc, "image": [img],
         "datePublished": t, "dateModified": t, "mainEntityOfPage": url,
         "author": {"@type": "Organization", "name": a["source"]},
-        "publisher": {"@type": "Organization", "name": "比特王新聞網",
+        "publisher": {"@type": "Organization", "name": "公正新聞",
                       "logo": {"@type": "ImageObject", "url": SITE + "logo.png"}},
         "isBasedOn": a.get("link", ""),
     }
     report = ""
     if a.get("report"):
         report = f"""
-      <section class="our-report">
-        <h2><img src="../logo.png" alt="">比特王報導</h2>
-        <div class="reader-body">{paragraphs(a['report'])}</div>
-        <p class="ai-note">本段由比特王新聞網以 AI 協助整理，事實內容以原始報導為準。</p>
-      </section>"""
+      <div class="reader-body our-body">{paragraphs(a['report'])}</div>
+      <p class="ai-note">本文由公正新聞依據{e(a['source'])}等公開報導，以 AI 協助整理撰寫。</p>"""
     return f"""<!doctype html>
 <html lang="zh-Hant">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{e(a['title'])}｜比特王新聞網</title>
+  <title>{e(a['title'])}｜公正新聞</title>
   <meta name="description" content="{e(desc)}">
   <link rel="canonical" href="{url}">
   <link rel="icon" href="../logo.png" type="image/png">
   <meta property="og:type" content="article">
-  <meta property="og:site_name" content="比特王新聞網">
+  <meta property="og:site_name" content="公正新聞">
   <meta property="og:locale" content="zh_TW">
   <meta property="og:title" content="{e(a['title'])}">
   <meta property="og:description" content="{e(desc)}">
@@ -86,8 +83,8 @@ def page(a, version):
 </head>
 <body>
   <header class="masthead"><div class="wrap masthead-inner">
-    <a href="../" class="logo"><img class="logo-mark" src="../logo.png" alt="比特王">
-      <span class="logo-text"><strong>比特王新聞網</strong><small>看懂世界，從這裡開始</small></span></a>
+    <a href="../" class="logo"><img class="logo-mark" src="../logo.png" alt="公正新聞">
+      <span class="logo-text"><strong>公正新聞</strong><small>事實擺著，你自己判斷</small></span></a>
     <a class="sub-btn" href="../">回首頁看更多新聞</a>
   </div></header>
   <main class="wrap">
@@ -100,11 +97,11 @@ def page(a, version):
       {report}
       <a class="read-full" href="{e(a.get('link', ''))}" target="_blank" rel="noopener">
         <span><small>原始報導請至</small>{e(a['source'])} 閱讀</span><b>↗</b></a>
-      <div class="reader-share"><a class="google-btn" href="../#news/{e(a['id'])}">💬 到比特王新聞網看留言、更多相關新聞</a></div>
-      <div class="reader-note">※ 比特王新聞網彙整各大媒體公開的新聞摘要，原文版權屬原媒體所有。</div>
+      <div class="reader-share"><a class="google-btn" href="../#news/{e(a['id'])}">💬 到公正新聞看留言、更多相關新聞</a></div>
+      <div class="reader-note">※ 公正新聞彙整各大媒體公開的新聞摘要，原文版權屬原媒體所有。</div>
     </article>
   </main>
-  <footer class="footer"><div class="wrap footer-inner"><p class="footer-copy">© 2026 比特王新聞網</p></div></footer>
+  <footer class="footer"><div class="wrap footer-inner"><p class="footer-copy">© 2026 公正新聞</p></div></footer>
 </body>
 </html>"""
 
@@ -141,9 +138,9 @@ def main(out):
     with open(os.path.join(out, "robots.txt"), "w", encoding="utf-8") as f:
         f.write(f"User-agent: *\nAllow: /\nSitemap: {SITE}sitemap.xml\n")
     with open(os.path.join(out, "404.html"), "w", encoding="utf-8") as f:
-        f.write('<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>比特王新聞網</title>'
+        f.write('<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>公正新聞</title>'
                 '<meta name="robots" content="noindex"><script>location.replace("/bitking-news/")</script></head>'
-                '<body><p>這則新聞已下架，正在帶你回到<a href="/bitking-news/">比特王新聞網首頁</a>…</p></body></html>')
+                '<body><p>這則新聞已下架，正在帶你回到<a href="/bitking-news/">公正新聞首頁</a>…</p></body></html>')
     print(f"  ✓ 新聞獨立網頁：{len(items)} 頁（保留 {KEEP_DAYS} 天），網站地圖已更新")
 
 

@@ -1,5 +1,5 @@
 /* ============================================================
-   比特王新聞網 — 網友留言（Google 帳號登入）＋ 流量記錄
+   公正新聞 — 網友留言（Google 帳號登入）＋ 流量記錄
    ============================================================ */
 import { firebaseConfig, SDK } from "./firebase-config.js";
 const { initializeApp } = await import(`${SDK}/firebase-app.js`);
@@ -186,7 +186,7 @@ async function loadPosts() {
     const posts = snap.docs.map(d => {
       const x = d.data();
       return { id: "p_" + d.id, cat: x.cat, title: x.title, summary: x.summary || x.body.slice(0, 120),
-        body: x.body, img: x.img || "", source: x.author || "比特王新聞網", time: twTime(x.createdAt), original: true };
+        body: x.body, img: x.img || "", source: x.author || "公正新聞", time: twTime(x.createdAt), original: true };
     });
     window.BTKAddPosts && window.BTKAddPosts(posts);
   } catch (e) {

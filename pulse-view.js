@@ -1,5 +1,5 @@
 /* ============================================================
-   比特王新聞網 — 輿情分析頁面（資料來自 pulse.json，每次新聞更新時重新計算）
+   公正新聞 — 輿情分析頁面（資料來自 pulse.json，每次新聞更新時重新計算）
    ============================================================ */
 (() => {
   const esc = s => String(s ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
@@ -139,7 +139,7 @@
           ${card("📈 台股公司聲量", "被多少則新聞提到", hbars(d.twStocks, () => "var(--pv-twstock)"))}
         </div>
       </div>
-      <p class="pv-note">※ 本頁依比特王新聞網收錄的 ${esc(d.sources.join("、"))} 新聞自動統計。「聲量」是被新聞提及的次數，「熱度」是被報導的多寡，不代表民調或支持度。</p>`;
+      <p class="pv-note">※ 本頁依公正新聞收錄的 ${esc(d.sources.join("、"))} 新聞自動統計。「聲量」是被新聞提及的次數，「熱度」是被報導的多寡，不代表民調或支持度。</p>`;
 
     main.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => {
       main.querySelectorAll("[data-tab]").forEach(x => x.classList.toggle("on", x === b));

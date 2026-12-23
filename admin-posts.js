@@ -1,4 +1,4 @@
-/* 比特王新聞網 — 後台：原創文章的發布、編輯、刪除 */
+/* 公正新聞 — 後台：原創文章的發布、編輯、刪除 */
 const CATS = [
   ["politics", "政治"], ["society", "社會"], ["world", "國際"], ["finance", "財經"], ["tech", "科技"],
   ["life", "生活"], ["health", "健康"], ["sports", "體育"], ["ent", "娛樂"], ["travel", "旅遊"],
@@ -38,7 +38,7 @@ export function initPosts(root, fb) {
         <label>標題<input id="pTitle" maxlength="200" required placeholder="例如：洋流退場後，台中選情怎麼走？"></label>
         <div class="prow">
           <label>分類<select id="pCat">${CATS.map(([v, n]) => `<option value="${v}">${n}</option>`).join("")}</select></label>
-          <label>作者<input id="pAuthor" maxlength="60" value="比特王新聞網"></label>
+          <label>作者<input id="pAuthor" maxlength="60" value="公正新聞"></label>
         </div>
         <label>摘要（顯示在卡片和文章開頭，可留白）<textarea id="pSummary" rows="2" maxlength="400" placeholder="用一兩句話說明這篇文章重點"></textarea></label>
         <label>封面照片（可不放）<input id="pImg" type="file" accept="image/*"></label>
@@ -77,7 +77,7 @@ export function initPosts(root, fb) {
   function resetForm() {
     editing = null; imgData = "";
     $("#postForm").reset();
-    $("#pAuthor").value = "比特王新聞網";
+    $("#pAuthor").value = "公正新聞";
     $("#pImgPreview").innerHTML = "";
     $("#pCount").textContent = "0";
     $("#pfTitle").textContent = "✍ 發布新文章";
@@ -95,7 +95,7 @@ export function initPosts(root, fb) {
       body: $("#pBody").value.replace(/\r\n/g, "\n").trim(),
       cat: $("#pCat").value,
       img: imgData,
-      author: $("#pAuthor").value.trim() || "比特王新聞網",
+      author: $("#pAuthor").value.trim() || "公正新聞",
       published: submitPub,
       updatedAt: serverTimestamp(),
     };

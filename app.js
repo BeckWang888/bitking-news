@@ -1,5 +1,5 @@
 /* ============================================================
-   比特王新聞網 — 網站運作邏輯
+   公正新聞 — 網站運作邏輯
    新聞來自 news.json（由 server.py 自動抓取更新）
    網址規則：
      #            首頁
@@ -15,7 +15,7 @@
 
   const NEWS_CATS = CATEGORIES.filter(c => c.id !== "all" && !c.video && !c.special);
   let NEWS = [];          // 自動抓來的新聞
-  let ORIG = [];          // 比特王原創文章
+  let ORIG = [];          // 本站原創文章
   let postsLoaded = false;
   let pendingOpen = null; // 原創文章還沒載入時，先記住要打開哪一篇   // 新聞分類（不含首頁與頻道）
   let VIDEOS = [];        // 比特王頻道影片
@@ -63,7 +63,7 @@
   function card(a, cls = "") {
     const c = catOf(a.cat);
     return `<article class="card ${cls} fade-in" style="--c:${c.color}" data-id="${a.id}" tabindex="0">
-      <div class="thumb">${ph(a)}${imgTag(a, !cls)}${tag(c)}${a.original ? `<span class="orig-badge">✍ 比特王原創</span>` : a.report ? `<span class="rep-badge">比特王報導</span>` : ""}</div>
+      <div class="thumb">${ph(a)}${imgTag(a, !cls)}${tag(c)}${a.original ? `<span class="orig-badge">✍ 本站原創</span>` : a.report ? `<span class="rep-badge">本站報導</span>` : ""}</div>
       <div class="card-body">
         <h3>${esc(a.title)}</h3>
         ${a.summary ? `<p>${esc(a.summary)}</p>` : ""}
@@ -101,7 +101,6 @@
     const picks = NEWS_CATS.filter(c => c.id !== excludeCat)
       .map(c => inCat(c.id)[1] || inCat(c.id)[0]).filter(Boolean);
     return `<aside class="sidebar">
-      ${lineCard()}
       <section class="panel"><h3 class="panel-title">各類焦點</h3>
         <ol class="rank">${picks.map(a =>
           `<li><a href="#news/${a.id}"><div><span>${esc(a.title)}</span><small style="color:${catOf(a.cat).color}">${catOf(a.cat).name}・${esc(a.source)}・${ago(a.time)}</small></div></a></li>`
@@ -171,11 +170,9 @@
       <div class="home-layout">
         <div>${sections}</div>
         ${sidebar()}
-      </div>
-      ${tvScreen()}`;
+      </div>`;
     startSlider();
     startChannelRow();
-    startTv();
   }
 
   /* ---------- 輪播橫幅 ---------- */
@@ -259,7 +256,7 @@
     if (!VIDEOS.length) return "";
     return `<section class="section channel" style="--c:#1f2b31">
       <div class="section-head">
-        <h2><img class="ch-logo" src="logo.png" alt="">比特王頻道</h2>
+        <h2><img class="ch-logo" src="logo-bitking.png" alt="">比特王頻道</h2>
         <a class="more" href="${esc(CHANNEL)}" target="_blank" rel="noopener">到 YouTube 頻道 →</a>
       </div>
       <div class="ch-row-wrap">
@@ -269,14 +266,14 @@
       </div>
     </section>`;
   }
-  // 比特王原創：首頁專區（一大四小）
+  // 本站原創：首頁專區（一大四小）
   function originalSection() {
     if (!ORIG.length) return "";
     const big = ORIG.find(hasImg) || ORIG[0];
     const rest = ORIG.filter(a => a !== big).slice(0, 4);
     return `<section class="section origsec" style="--c:#b91c1c">
       <div class="section-head">
-        <h2><span class="dot"></span>比特王原創</h2>
+        <h2><span class="dot"></span>本站原創</h2>
         <a class="more" href="#cat/original">看全部原創文章 →</a>
       </div>
       <div class="cat-block">
@@ -288,7 +285,7 @@
   function renderOriginal() {
     $("#main").innerHTML = `
       <div class="cat-hero fade-in" style="--c:#b91c1c" data-icon="✍">
-        <h1>比特王原創</h1><p>比特王新聞網自製的觀點、分析與評論・共 ${ORIG.length} 篇</p>
+        <h1>本站原創</h1><p>公正新聞自製的觀點、分析與評論・共 ${ORIG.length} 篇</p>
       </div>
       <div class="home-layout">
         <div class="grid">${ORIG.map((a, i) => card(a, i === 0 ? "feature" : "")).join("") ||
@@ -304,7 +301,7 @@
       return `<section class="section fbsec" style="--c:#1877f2">
         <div class="fb-banner">
           <span class="fb-ico big">f</span>
-          <img src="logo.png" alt="比特王">
+          <img src="logo-bitking.png" alt="比特王">
           <div class="fb-txt"><h3>比特王 Facebook 粉絲專頁</h3>
             <p>政治現場、造勢直擊與深度評論，最新貼文都在粉專，按讚追蹤不漏接！</p></div>
           <a class="fb-btn" href="${esc(FB_PAGE)}" target="_blank" rel="noopener">👍 前往粉專看最新貼文</a>
@@ -351,13 +348,16 @@
   function renderChannel() {
     $("#main").innerHTML = `
       <div class="cat-hero ch-hero slim fade-in" style="--c:#1f2b31">
-        <img src="logo.png" alt="比特王">
+        <img src="logo-bitking.png" alt="比特王">
         <div><h1>比特王專區</h1><p>Bit King 比特王出任務・YouTube 頻道與 Facebook 最新動態</p></div>
         <a class="sub-btn" href="${esc(CHANNEL)}?sub_confirmation=1" target="_blank" rel="noopener">▶ 訂閱頻道</a>
       </div>
       ${channelSection() || `<div class="empty"><b>📺</b>影片清單載入中，請稍後再來</div>`}
-      ${fbSection()}`;
+      ${fbSection()}
+      ${lineCard()}
+      ${tvScreen()}`;
     startChannelRow();
+    startTv();
   }
 
   // 底部大螢幕：捲動到附近才開始播放（靜音）
@@ -365,7 +365,7 @@
     if (!VIDEOS.length) return "";
     const v = VIDEOS[0];
     return `<section class="tv">
-      <div class="tv-head"><img src="logo.png" alt=""><div><small>比特王頻道・最新影片</small><h2>${esc(v.title)}</h2></div>
+      <div class="tv-head"><img src="logo-bitking.png" alt=""><div><small>比特王頻道・最新影片</small><h2>${esc(v.title)}</h2></div>
         <a class="sub-btn" href="${esc(CHANNEL)}?sub_confirmation=1" target="_blank" rel="noopener">▶ 訂閱頻道</a></div>
       <div class="tv-frame"><div class="tv-screen" id="tvScreen" data-id="${esc(v.id)}">
         <img src="${thumb(v, true)}" alt="" referrerpolicy="no-referrer" onerror="this.src='${thumb(v, false)}'"></div></div>
@@ -466,20 +466,16 @@
       <div class="reader-caption">圖片來源：${esc(a.source)}</div>` : `<div style="height:28px"></div>`}
       ${a.body ? `${a.summary ? `<p class="reader-lead">${esc(a.summary)}</p>` : ""}
         <div class="reader-body">${renderBody(a.body)}</div>
-        <div class="orig-note">✍ 本文為比特王新聞網原創內容，轉載請註明出處。</div>`
-      : a.report ? `<div class="src-summary"><span>原始新聞摘要・${esc(a.source)}</span><p>${esc(a.summary)}</p></div>
-        <section class="our-report">
-          <h2><img src="logo.png" alt="">比特王報導</h2>
-          <div class="reader-body">${renderBody(a.report)}</div>
-          <p class="ai-note">本段由比特王新聞網以 AI 協助整理，事實內容以原始報導為準。</p>
-        </section>`
+        <div class="orig-note">✍ 本文為公正新聞原創內容，轉載請註明出處。</div>`
+      : a.report ? `<div class="reader-body our-body">${renderBody(a.report)}</div>
+        <p class="ai-note">本文由公正新聞依據${esc(a.source)}等公開報導，以 AI 協助整理撰寫。</p>`
       : a.summary ? `<p class="reader-lead">${esc(a.summary)}</p>` : ""}
       ${a.link ? `<a class="read-full" href="${esc(a.link)}" target="_blank" rel="noopener">
           <span><small>原始報導請至</small>${esc(a.source)} 閱讀</span><b>↗</b></a>` : ""}
       <div class="reader-share">
         <button data-share="copy">🔗 複製這篇的連結</button>
       </div>
-      ${a.original ? "" : `<div class="reader-note">※ 比特王新聞網自動彙整各大媒體公開的新聞摘要，文章版權屬原媒體所有。</div>`}
+      ${a.original ? "" : `<div class="reader-note">※ 公正新聞自動彙整各大媒體公開的新聞摘要，文章版權屬原媒體所有。</div>`}
       <section class="comments section" id="comments" style="--c:${c.color}"></section>
       ${related.length ? `<section class="related section" style="--c:${c.color}">
         <div class="section-head"><h2><span class="dot"></span>更多${c.name}新聞</h2></div>
@@ -737,14 +733,6 @@
     }, { passive: true });
     toTop.onclick = () => window.scrollTo({ top: 0, behavior: "smooth" });
     $("#toast").onclick = applyPending;
-    if (lineUrl()) {
-      const f = document.createElement("a");
-      f.className = "line-float"; f.href = lineUrl(); f.target = "_blank"; f.rel = "noopener";
-      f.setAttribute("aria-label", "加入比特王 LINE 群組討論");
-      f.innerHTML = `${LINE_ICON}<span>加入群組討論</span>`;
-      document.body.appendChild(f);
-    }
-
     try { useData(await loadNews()); } catch (e) { useDemo(); }
 
     window.addEventListener("hashchange", route);
