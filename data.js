@@ -19,7 +19,7 @@ const SITE = {
 
 const CATEGORIES = [
   { id: "all",      name: "首頁",   color: "#08807c", icon: "◆" },
-  { id: "channel",  name: "比特王專區", color: "#1f2b31", icon: "▶", video: true },
+  { id: "channel",  name: "比特王專區", color: "#1f2b31", icon: "▶", video: true, inMenu: false },
   { id: "pulse",    name: "輿情分析", color: "#312e81", icon: "📊", special: true },
   { id: "politics", name: "政治",   color: "#dc2626", icon: "⚖" },
   { id: "world",    name: "國際",   color: "#2563eb", icon: "🌐" },

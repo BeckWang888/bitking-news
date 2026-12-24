@@ -281,6 +281,9 @@ img { display: block; max-width: 100%; }
 .footer p { margin: 6px 0 0; }
 .footer-cats { display: flex; flex-wrap: wrap; gap: 6px 18px; align-content: flex-start; max-width: 520px; }
 .footer-cats a:hover { color: #fff; }
+.footer .footer-links { flex-basis: 100%; margin: 0; font-size: 13px; color: #8f8f9a; }
+.footer-links a { display: inline-block; padding: 6px 0; text-decoration: underline; text-underline-offset: 3px; }
+.footer-links a:hover { color: #fff; }
 .footer-copy { flex-basis: 100%; border-top: 1px solid #2a2b31; padding-top: 18px; font-size: 13px; color: #7d7d88; }
 
 .to-top { position: fixed; right: 22px; bottom: 22px; z-index: 60; width: 50px; height: 50px; border-radius: 50%; border: 0;

@@ -660,7 +660,7 @@
     const d = new Date();
     $("#today").textContent = `${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日　星期${"日一二三四五六"[d.getDay()]}`;
 
-    $("#catList").innerHTML = CATEGORIES.map(c =>
+    $("#catList").innerHTML = CATEGORIES.filter(c => c.inMenu !== false).map(c =>
       `<a class="cat-pill" style="--c:${c.color}" data-cat="${c.id}" href="${c.id === "all" ? "#" : "#cat/" + c.id}">
         <span class="ic">${c.icon}</span>${c.name}</a>`).join("");
     $("#footerCats").innerHTML = NEWS_CATS.map(c => `<a href="#cat/${c.id}">${c.name}</a>`).join("");
