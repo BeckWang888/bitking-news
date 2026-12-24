@@ -453,7 +453,7 @@ OUR_KEEP_HOURS = 12            # 自己寫的長稿，在分類裡至少留這�
 
 
 def add_our_reports(final):
-    """放進自己寫好、審過的長稿：取代 AI 短稿；新聞已被擠出清單的，12 小時內補回來"""
+    """放進自己寫好、審過的長稿：取代 AI 短稿；新聞已被擠出清單的，上架 12 小時內補回來"""
     try:
         ours = json.load(open(OUR_REPORTS, encoding="utf-8"))["items"]
     except Exception:
@@ -462,7 +462,7 @@ def add_our_reports(final):
     have = {it["id"] for it in final}
     ours = [o for o in ours if o.get("report") and o.get("source") not in LINK_ONLY]
     final.extend({k: o.get(k, "") for k in ("id", "cat", "title", "summary", "source", "link", "time", "img")}
-                 for o in ours if o["id"] not in have and o["time"] >= cut)
+                 for o in ours if o["id"] not in have and (o.get("on") or o["time"]) >= cut)   # on＝上架時間
     return {o["id"]: o["report"] for o in ours}
 
 
