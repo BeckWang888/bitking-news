@@ -461,8 +461,8 @@ def real_dates(text, t):
 
     def one(x):
         if not x.startswith("「"):
-            for w, k in (("今天", 0), ("昨天", -1), ("明天", 1)):
-                x = x.replace(w, f"{(d + timedelta(k)).month}月{(d + timedelta(k)).day}日")
+            for w, k, z in (("今天", 0, ""), ("昨天", -1, ""), ("昨日", -1, ""), ("明天", 1, ""), ("昨晚", -1, "晚間"), ("今晚", 0, "晚間")):
+                x = x.replace(w, f"{(d + timedelta(k)).month}月{(d + timedelta(k)).day}日{z}")
         return x
     return "".join(one(x) for x in re.split(r"(「[^」]*」)", text))
 
@@ -475,18 +475,20 @@ def drop_unsupported(text, src):
     have, whole, paras, cut = nums(src), bare(src), [], 0
     for para in text.split("\n"):
         good = ""
-        for s in re.findall(r"(?:「[^」]*」|[^。！？])+[。！？]*", para):
+        for i, s in enumerate(re.findall(r"(?:「[^」]*」|[^。！？])+[。！？]*", para)):
             if nums(s) <= have and all(bare(q) in whole for q in re.findall(r"「([^」]{7,})」", s)):
                 good += s
             else:
                 cut += 1
+                if not i and not "".join(paras).strip():      # 開頭第一句被刪，後面會沒頭沒尾 → 整篇重寫
+                    return ""
         paras.append(good)
     if cut:
         print(f"  ・刪掉 {cut} 句原文沒有的數字或引言")
     return re.sub(r"\n{3,}", "\n\n", "\n".join(paras)).strip()
 
 
-def gemini_write(key, model, it):
+def gemini_write(key, model, it, again=False):
     src = full_text(it)
     size = "400" if len(src) >= 500 else "300" if len(src) >= 300 else "200"
     prompt = f"新聞標題：{it['title']}\n原始媒體：{it['source']}\n發布時間：{it['time']}\n" + \
@@ -516,7 +518,14 @@ def gemini_write(key, model, it):
     parts = (cand.get("content") or {}).get("parts") or []
     text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
     text = re.sub(r"[*#`]+", "", text)              # 去掉 AI 偶爾加的符號
-    text = drop_unsupported(text, f"{it['title']}\n{it['summary']}\n{it['time']}\n{src}")
+    d = datetime.strptime(it["time"][:10], "%Y-%m-%d")     # 原文寫「昨晚」「明早」，報導寫成幾號也算對
+    near = " ".join(f"{(d + timedelta(k)).month}月{(d + timedelta(k)).day}日" for k in (-1, 0, 1))
+    checked = drop_unsupported(text, f"{it['title']}\n{it['summary']}\n{it['time']}\n{near}\n{src}")
+    if not checked and not again:
+        print("  ・開頭有原文沒有的內容，重寫一次")
+        time.sleep(AI_GAP_SECONDS)
+        return gemini_write(key, model, it, again=True)
+    text = checked
     print(f"  ・{it['source']} {it['id']}：原文 {len(src)} 字 → 報導 {len(text)} 字")
     return text if len(text) >= 80 else None
 
