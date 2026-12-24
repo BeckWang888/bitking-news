@@ -44,16 +44,18 @@ YT_FEEDS = [                                   # 兩種官方訂閱網址輪流�
 ]
 
 # ---------- 每個分類要抓哪些來源 ----------
-# 主要來源：聯合報（每類約三分之一）
+# 以有內文的來源為主；聯合報系只有標題和連結，每類只放幾則（見 LINK_MAX）
 # 其他來源：台視、ETtoday、中央社、風傳媒、經濟日報、科技新報、非凡新聞
 # （依站長要求不收：民視、自由時報、三立、壹新聞、蘋果、新頭殼）
 FB = "https://feeds.feedburner.com/"
 TTV = "https://www.ttv.com.tw/rss/RSSHandler.ashx?d=news&t="
 STORM = "https://www.storm.mg/api/getRss/channel_id/"
 MAIN_SOURCE = "聯合報"
-MAIN_SHARE = 8            # 每類最多幾則留給主要來源
 # 聯合報系聲明內容不得用於 AI：只放標題和連結，不留摘要、圖片，也不交給 AI 寫報導
 LINK_ONLY = {"聯合報", "經濟日報"}
+LINK_MAX = {"politics": 3, "world": 3}   # 只有標題的新聞，每類最多幾則（全站合計約 20 則）
+LINK_MAX_DEFAULT = 2                     # 沒寫在上面的分類
+FRESH_HOURS = 48                         # 先選這段時間內的新聞，不夠才用更舊的
 PER_SOURCE = 6            # 其他每個來源每類最多幾則，讓各家平均出現
 
 # 聯合報「即時新聞」各分類的編號
@@ -373,12 +375,14 @@ AI_DAILY_LIMIT = 450           # 每個型號每天最多用幾次（免費上�
 RUNS_PER_DAY = 96              # 約每 15 分鐘更新一次 → 一天約 96 次，額度平均分到每一次
 PACIFIC = timezone(timedelta(hours=-8))   # Google 免費額度在美國西岸時間半夜 12 點（台灣下午 4 點）重新計算
 AI_SYSTEM = """你是「公正新聞」的新聞編輯。你會收到一則新聞的標題、摘要與原始媒體名稱。
-請用你自己的話，寫一篇約 300 字的繁體中文報導，幫讀者看懂這則新聞：
+請用你自己的話，寫一篇約 {長度} 字的繁體中文報導，幫讀者看懂這則新聞：
 1. 先用一兩句話說清楚發生了什麼事。
 2. 再說明相關的背景，以及這件事為什麼重要、可能帶來什麼影響。
 規則：
-- 只能根據提供的標題與摘要陳述事實，不可以編造摘要裡沒有的數字、日期、人名、引言或細節；背景說明用一般性的常識，不確定就不要寫。
-- 不要逐句改寫或照抄摘要，要用自己的結構與文字重新說明。
+- 只能根據提供的內容陳述事實，不可以編造裡面沒有的數字、日期、人名、職稱、引言或細節；內容不夠就寫短一點，不要為了湊字數說空話。
+- 誰說的、誰主張的要寫清楚，單一方的說法不可以寫成已經證實的事實；還沒發生的事不可以寫成已經發生。
+- 數字、日期、金額、百分比、番號一律照原文用阿拉伯數字（例如 24日、69%、584旅），不要改寫成國字。
+- 不要逐句改寫或照抄原文，要用自己的結構與文字重新說明；引號只能用在原文裡真的有的原話。
 - 一定要用台灣慣用的繁體中文。
 - 語氣客觀、清楚、口語好讀；段落之間空一行；不要加標題、不要列點符號、不要用 Markdown 符號。
 - 只輸出報導本文。"""
@@ -418,13 +422,80 @@ class QuotaUsedUp(Exception):
     pass
 
 
+# 讓 AI 看原文再寫，才寫得長又不會亂編。只有這幾家可以；抓不到就照舊只用摘要寫短的
+FULL_SOURCES = {"ETtoday", "中央社", "風傳媒", "台視"}
+BODY = (r'(?s)<section[^>]*article-content__editor.*?</section>', r'(?s)<div class="story"[^>]*>.*?<!--/',
+        r'(?s)<div class="paragraph">.*?</div>', r'(?s)<div[^>]*id="CMS_wrapper".*?</div>',
+        r'(?s)<div[^>]*id="newscontent".*?</div>', r'(?s)<article.*?</article>')
+BODY_CUT = ("相關報導", "版權所有", "更多文章", "延伸閱讀", "不得轉載", "下載APP", "點我加入", "訂閱", "隱私權規範", "影片來源",
+            "一手新聞", "守護新聞自由", "使用人工智慧的資訊", "想掌握全球大事", "歡迎追蹤", "相關：", "編輯／")
+
+
+def full_text(it):
+    """原文內文（只給 AI 參考，不會存檔或放上網站）"""
+    if it["source"] not in FULL_SOURCES:
+        return ""
+    try:
+        h = re.sub(r"(?s)<(script|style|figure)[ >].*?</\1>", "", fetch(it["link"], timeout=12))
+    except Exception as e:
+        print(f"  ・{it['source']} 原文抓不到（{type(e).__name__}），這則改用摘要寫")
+        return ""
+    for pat in BODY:
+        m = re.search(pat, h)
+        if not m:
+            continue
+        ps = [clean(p) for p in re.findall(r"(?s)<p[^>]*>(.*?)</p>", m.group(0))]
+        ps = [p for p in ps if len(p) > 12 and p[0] not in "▲▼‧●►★" and not any(c in p for c in BODY_CUT)]
+        t = "\n".join(ps)
+        if len(t) > 100:
+            return real_dates(t[:4000], it["time"])
+    return ""
+
+
+def real_dates(text, t):
+    """把「今天、昨天、明天」換成幾月幾號（引號內不動），免得隔天看差一天"""
+    d = datetime.strptime(t[:10], "%Y-%m-%d")
+    m = re.match(r"（中央社[^）]{0,20}?(\d{1,2})日[^）]{0,10}電", text)     # 中央社照電頭的日期算
+    if m:
+        d = next((d - timedelta(k) for k in range(4) if (d - timedelta(k)).day == int(m.group(1))), d)
+
+    def one(x):
+        if not x.startswith("「"):
+            for w, k in (("今天", 0), ("昨天", -1), ("明天", 1)):
+                x = x.replace(w, f"{(d + timedelta(k)).month}月{(d + timedelta(k)).day}日")
+        return x
+    return "".join(one(x) for x in re.split(r"(「[^」]*」)", text))
+
+
+def drop_unsupported(text, src):
+    """刪掉含有「原文沒有的數字或引言」的句子"""
+    half = lambda s: "".join(chr(ord(c) - 0xFEE0) if "！" <= c <= "～" else c for c in s)
+    nums = lambda s: set(re.findall(r"\d+(?:\.\d+)?", re.sub(r"(?<=\d),(?=\d)", "", half(s))))
+    bare = lambda s: re.sub(r"\W", "", half(s))
+    have, whole, paras, cut = nums(src), bare(src), [], 0
+    for para in text.split("\n"):
+        good = ""
+        for s in re.findall(r"(?:「[^」]*」|[^。！？])+[。！？]*", para):
+            if nums(s) <= have and all(bare(q) in whole for q in re.findall(r"「([^」]{7,})」", s)):
+                good += s
+            else:
+                cut += 1
+        paras.append(good)
+    if cut:
+        print(f"  ・刪掉 {cut} 句原文沒有的數字或引言")
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(paras)).strip()
+
+
 def gemini_write(key, model, it):
-    prompt = f"新聞標題：{it['title']}\n原始媒體：{it['source']}\n新聞摘要：{it['summary']}"
+    src = full_text(it)
+    size = "400" if len(src) >= 500 else "300" if len(src) >= 300 else "200"
+    prompt = f"新聞標題：{it['title']}\n原始媒體：{it['source']}\n發布時間：{it['time']}\n" + \
+             (f"原始新聞內容：\n{src}" if src else f"新聞摘要：{it['summary']}")
     config = {"maxOutputTokens": 4096, "temperature": 0.7}
     if model == MODEL_FLASH:
         config["thinkingConfig"] = {"thinkingLevel": "low"}     # 寫新聞不需要想太久，比較快
     body = json.dumps({
-        "systemInstruction": {"parts": [{"text": AI_SYSTEM}]},
+        "systemInstruction": {"parts": [{"text": AI_SYSTEM.replace("{長度}", size)}]},
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
         "generationConfig": config,
     }).encode("utf-8")
@@ -445,6 +516,8 @@ def gemini_write(key, model, it):
     parts = (cand.get("content") or {}).get("parts") or []
     text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
     text = re.sub(r"[*#`]+", "", text)              # 去掉 AI 偶爾加的符號
+    text = drop_unsupported(text, f"{it['title']}\n{it['summary']}\n{it['time']}\n{src}")
+    print(f"  ・{it['source']} {it['id']}：原文 {len(src)} 字 → 報導 {len(text)} 字")
     return text if len(text) >= 80 else None
 
 
@@ -640,21 +713,23 @@ def build():
                 continue
             seen.add(key)
             uniq.append(it)
-        # 先放聯合報（最多 MAIN_SHARE 則），其餘名額給其他來源，再依時間排序
-        main = [x for x in uniq if x["source"] == MAIN_SOURCE][:MAIN_SHARE]
+        # 只有標題的（聯合報系）放少量，其餘名額給有內文的來源，再依時間排序
+        fresh = (datetime.now(TW) - timedelta(hours=FRESH_HOURS)).strftime("%Y-%m-%d %H:%M")
+        links = [x for x in uniq if x["source"] in LINK_ONLY]
+        links.sort(key=lambda x: x["source"] != MAIN_SOURCE)       # 聯合報優先，其次經濟日報
+        main = links[:LINK_MAX.get(cat, LINK_MAX_DEFAULT)]
         must = [x for x in uniq if x["source"] == "非凡新聞"][:6]
         # 其他來源：每家最多 PER_SOURCE 則，依時間先後挑，讓各家平均出現
         per, others = {}, []
         for x in uniq:
-            if x["source"] in (MAIN_SOURCE, "非凡新聞"):
+            if x["source"] in LINK_ONLY or x["source"] == "非凡新聞" or x["time"] < fresh:
                 continue
             if per.get(x["source"], 0) < PER_SOURCE:
                 per[x["source"]] = per.get(x["source"], 0) + 1
                 others.append(x)
         kept = main + must + others[:max(0, PER_CATEGORY - len(main) - len(must))]
-        if len(kept) < PER_CATEGORY:                # 還不夠時，先用其他來源、再用聯合報補滿
-            extra = [x for x in uniq if x not in kept and x["source"] != MAIN_SOURCE] + \
-                    [x for x in uniq if x not in kept and x["source"] == MAIN_SOURCE]
+        if len(kept) < PER_CATEGORY:                # 還不夠時，用其他來源補滿（依時間，新的先）
+            extra = [x for x in uniq if x not in kept and x["source"] not in LINK_ONLY]
             kept += extra[:PER_CATEGORY - len(kept)]
         kept.sort(key=lambda x: x["time"], reverse=True)
         final.extend(kept)
@@ -734,7 +809,7 @@ def update_pulse(all_items, final):
         json.dump({"items": items}, f, ensure_ascii=False, separators=(",", ":"))
 
     res = pulse.build_pulse(items)
-    shown = {it["id"] for it in final}              # 網站上有的新聞，點了直接開站內文章
+    shown = {it["id"] for it in final if it["source"] not in LINK_ONLY}   # 站內有內文的才開站內，其他直接開原文
     for key in ("taiwan", "world", "ai"):
         for c in res[key]:
             c["onsite"] = c["id"] in shown

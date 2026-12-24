@@ -58,7 +58,23 @@
     if (window.BTKCommunity) fn(window.BTKCommunity);
     else window.addEventListener("btk-community-ready", () => fn(window.BTKCommunity), { once: true });
   }
-  const meta = a => `<div class="meta"><span class="src">${esc(a.source)}</span><span>${ago(a.time)}</span></div>`;
+  const meta = a => `<div class="meta"><span class="src">${esc(a.source)}${outside(a) ? " ↗" : ""}</span><span>${ago(a.time)}</span></div>`;
+
+  // 只有標題、站內沒有內文的新聞（聯合報系）：點了直接開原文，不進空白頁
+  const outside = a => !!a.link && !a.original && !a.report && !a.summary && !a.body;
+  const newsHref = a => outside(a) ? `href="${esc(a.link)}" target="_blank" rel="noopener"` : `href="#news/${a.id}"`;
+  // 最新 12 則（即時新聞、跑馬燈用）：只有標題的最多 3 則，免得一點就離站
+  function newest12() {
+    let n = 0;
+    return [...ARTS].sort(byTime).filter(a => !outside(a) || ++n <= 3).slice(0, 12);
+  }
+  function clickNews(id) {
+    const a = ARTS.find(x => String(x.id) === String(id));
+    if (!a || !outside(a)) { openArticle(id); return; }
+    const l = document.createElement("a");
+    l.href = a.link; l.target = "_blank"; l.rel = "noopener";
+    document.body.appendChild(l); l.click(); l.remove();
+  }
 
   function card(a, cls = "") {
     const c = catOf(a.cat);
@@ -103,7 +119,7 @@
     return `<aside class="sidebar">
       <section class="panel"><h3 class="panel-title">各類焦點</h3>
         <ol class="rank">${picks.map(a =>
-          `<li><a href="#news/${a.id}"><div><span>${esc(a.title)}</span><small style="color:${catOf(a.cat).color}">${catOf(a.cat).name}・${esc(a.source)}・${ago(a.time)}</small></div></a></li>`
+          `<li><a ${newsHref(a)}><div><span>${esc(a.title)}</span><small style="color:${catOf(a.cat).color}">${catOf(a.cat).name}・${esc(a.source)}・${ago(a.time)}</small></div></a></li>`
         ).join("")}</ol>
       </section>
       <section class="panel"><h3 class="panel-title">逛逛分類</h3>
@@ -111,7 +127,7 @@
           `<button style="--c:${c.color}" data-cat="${c.id}">${c.icon} ${c.name}</button>`).join("")}</div>
       </section>
       <section class="panel sources"><h3 class="panel-title">新聞來源</h3>
-        <p>本站以 <b>聯合報</b> 為主，並彙整 <b>ETtoday</b>、<b>中央社</b>、<b>科技新報</b>、<b>非凡新聞</b>（財經）的公開新聞，每 10 分鐘更新。點進文章可前往原網站閱讀全文。</p>
+        <p>本站彙整 <b>ETtoday</b>、<b>中央社</b>、<b>風傳媒</b>、<b>台視</b>、<b>聯合報</b>、<b>科技新報</b>、<b>非凡新聞</b> 等媒體的公開新聞，約每 15 分鐘更新。標示 ↗ 的新聞會直接開啟原網站。</p>
       </section>
     </aside>`;
   }
@@ -122,7 +138,7 @@
     // 輪播：本站主打政治與國際，政治 5 則在前、國際 3 則在後（server.py 的 write_reports 要一致）
     const slides = [["politics", 5], ["world", 3]].flatMap(([id, n]) => inCat(id).filter(hasImg).slice(0, n));
     const used = new Set(slides.map(a => a.id));
-    const latest = [...ARTS].sort(byTime).slice(0, 12);
+    const latest = newest12();
 
     const sections = NEWS_CATS.map(c => {
       const list = inCat(c.id).filter(a => !used.has(a.id));
@@ -164,7 +180,7 @@
         <aside class="panel latest">
           <h3 class="panel-title">即時新聞 <span class="live">LIVE</span></h3>
           <ul class="latest-list">${latest.map(a =>
-            `<li><a href="#news/${a.id}"><time>${hhmm(a.time)}</time><span>${esc(a.title)}<small style="color:${catOf(a.cat).color}">${catOf(a.cat).name}・${esc(a.source)}</small></span></a></li>`).join("")}</ul>
+            `<li><a ${newsHref(a)}><time>${hhmm(a.time)}</time><span>${esc(a.title)}<small style="color:${catOf(a.cat).color}">${catOf(a.cat).name}・${esc(a.source)}${outside(a) ? " ↗" : ""}</small></span></a></li>`).join("")}</ul>
         </aside>
       </div>
       <div class="home-layout">
@@ -220,7 +236,7 @@
     dots.forEach((d, i) => d.onclick = e => { e.stopPropagation(); go(i); });
     el.addEventListener("mouseenter", pause);
     el.addEventListener("mouseleave", resume);
-    slides.forEach(s => s.onclick = () => openArticle(s.dataset.id));
+    slides.forEach(s => s.onclick = () => clickNews(s.dataset.id));
 
     // 手機滑動切換
     let x0 = null;
@@ -591,11 +607,11 @@
     paintTicker();
   }
   function paintTicker() {
-    const news = [...ARTS].sort(byTime).slice(0, 12);
+    const news = newest12();
     const ads = (typeof TICKER_ADS !== "undefined" ? TICKER_ADS : []);
     const parts = [];
     news.forEach((a, i) => {
-      parts.push(`<a href="#news/${a.id}">${esc(a.title)}</a>`);
+      parts.push(`<a ${newsHref(a)}>${esc(a.title)}</a>`);
       if (ads.length && i % 3 === 2) {          // 每 3 則新聞插 1 則廣告
         const ad = ads[Math.floor(i / 3) % ads.length];
         parts.push(`<a class="tk-ad" href="${esc(ad.url)}" target="_blank" rel="noopener sponsored"><b>台光 APP</b>${esc(ad.text)}</a>`);
@@ -672,7 +688,7 @@
       if (vc) { openVideo(vc.dataset.vid); return; }
       if (e.target.closest("#vmodalClose") || e.target.id === "vmodal") { closeVideo(); return; }
       const el = e.target.closest(".card[data-id], .mini[data-id]");
-      if (el) openArticle(el.dataset.id);
+      if (el) clickNews(el.dataset.id);
       const share = e.target.closest("[data-share]");
       if (share) {
         // 一般新聞複製「獨立網頁」網址，貼到 LINE／FB 會有標題和照片預覽
@@ -685,7 +701,7 @@
       }
     });
     document.addEventListener("keydown", e => {
-      if (e.key === "Enter" && e.target.matches(".card[data-id], .mini[data-id]")) openArticle(e.target.dataset.id);
+      if (e.key === "Enter" && e.target.matches(".card[data-id], .mini[data-id]")) clickNews(e.target.dataset.id);
       if (e.key === "Enter" && e.target.matches("[data-vid]")) openVideo(e.target.dataset.vid);
       if (e.key === "Escape" && $("#vmodal").classList.contains("open")) { closeVideo(); return; }
       if (e.key === "Escape" && $("#reader").classList.contains("open")) $("#readerClose").click();
