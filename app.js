@@ -63,11 +63,8 @@
   // 只有標題、站內沒有內文的新聞（聯合報系）：點了直接開原文，不進空白頁
   const outside = a => !!a.link && !a.original && !a.report && !a.summary && !a.body;
   const newsHref = a => outside(a) ? `href="${esc(a.link)}" target="_blank" rel="noopener"` : `href="#news/${a.id}"`;
-  // 最新 12 則（即時新聞、跑馬燈用）：只有標題的最多 3 則，免得一點就離站
-  function newest12() {
-    let n = 0;
-    return [...ARTS].sort(byTime).filter(a => !outside(a) || ++n <= 3).slice(0, 12);
-  }
+  // 最新 12 則（即時新聞、跑馬燈用）：只放站內看得到內文的
+  const newest12 = () => ARTS.filter(a => !outside(a)).sort(byTime).slice(0, 12);
   function clickNews(id) {
     const a = ARTS.find(x => String(x.id) === String(id));
     if (!a || !outside(a)) { openArticle(id); return; }
@@ -96,7 +93,13 @@
     </article>`;
   }
 
-  const inCat = id => ARTS.filter(a => a.cat === id).sort(byTime);
+  const inCat = id => ARTS.filter(a => a.cat === id && !outside(a)).sort(byTime);
+  // 只有標題的新聞不做大卡片，集中放在最下面，一行一則
+  const linksIn = id => ARTS.filter(a => a.cat === id && outside(a)).sort(byTime);
+  const linkList = list => !list.length ? "" : `<section class="panel link-news">
+      <h3 class="panel-title">其他媒體報導</h3>
+      <ul>${list.map(a => `<li><a ${newsHref(a)}><span>${esc(a.title)}</span><small>${esc(a.source)} ↗・${ago(a.time)}</small></a></li>`).join("")}</ul>
+    </section>`;
 
   // 比特王 LINE 群組
   const LINE_ICON = `<svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="11" fill="#06C755"/>
@@ -430,16 +433,16 @@
   };
   function renderCategory(id) {
     const c = catOf(id);
-    const list = inCat(id);
+    const list = inCat(id), links = linksIn(id);
     const first = list.find(hasImg);
     const ordered = first ? [first, ...list.filter(a => a !== first)] : list;
     $("#main").innerHTML = `
       <div class="cat-hero fade-in" style="--c:${c.color}" data-icon="${c.icon}">
-        <h1>${c.name}</h1><p>${CAT_DESC[id] || ""}・共 ${list.length} 則新聞</p>
+        <h1>${c.name}</h1><p>${CAT_DESC[id] || ""}・共 ${list.length + links.length} 則新聞</p>
       </div>
       <div class="home-layout">
-        <div class="grid">${ordered.map((a, i) => card(a, i === 0 ? "feature" : "")).join("") ||
-          `<div class="empty"><b>📭</b>這個分類目前還沒有新聞</div>`}</div>
+        <div><div class="grid">${ordered.map((a, i) => card(a, i === 0 ? "feature" : "")).join("") ||
+          `<div class="empty"><b>📭</b>這個分類目前還沒有新聞</div>`}</div>${linkList(links)}</div>
         ${sidebar(id)}
       </div>`;
   }
@@ -456,8 +459,9 @@
       <div class="cat-hero fade-in" style="--c:#334155" data-icon="🔍">
         <h1>搜尋：「${esc(q)}」</h1><p>找到 ${list.length} 則相關新聞</p>
       </div>
-      <div class="grid">${list.map(a => card(a)).join("") ||
-        `<div class="empty" style="grid-column:1/-1"><b>🔍</b>找不到相關新聞，換個關鍵字試試看</div>`}</div>`;
+      <div class="grid">${list.filter(a => !outside(a)).map(a => card(a)).join("") || (list.length ? "" :
+        `<div class="empty" style="grid-column:1/-1"><b>🔍</b>找不到相關新聞，換個關鍵字試試看</div>`)}</div>
+      ${linkList(list.filter(outside))}`;
   }
 
   /* ---------- 閱讀文章 ---------- */
